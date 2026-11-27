@@ -1,0 +1,66 @@
+/*
+================================================================
+dev-sec cleanup job: manual mark-and-delete of old images and DefectDojo tests
+================================================================
+[NEW] Create a second Pipeline job from the application repository with script path
+'Jenkinsfile.cleanup'. It reads the same .pipeline/config.yml as the main pipeline.
+It has no triggers: it only runs when a person starts it.
+
+ 1. Build with ACTION=mark (the default). Nothing is deleted. The console and the archived
+    cleanup-plan.json list every item marked for deletion and every kept item with the reason,
+    followed by the plan's SHA-256.
+ 2. Review the plan. Then build with ACTION=delete and CONFIRM_PLAN=<that SHA-256>. The plan is
+    computed again and nothing is deleted unless it is identical to the reviewed one.
+
+CUSTOMIZE (in .pipeline/config.yml, key 'cleanup'): keepLast, olderThanDays, keepTags,
+registry / localImages / defectDojo, defectDojoTokenCredentialId (a token allowed to delete
+tests; empty = defectDojo.tokenCredentialId).
+================================================================
+*/
+
+@Library('dev-sec') _
+
+def DEVSEC_OVERRIDES = [:]
+def CLEANUP_REPORT = 'cleanup-plan.json'
+
+pipeline {
+    agent any
+
+    options {
+        timestamps()
+        disableConcurrentBuilds()
+        buildDiscarder(logRotator(numToKeepStr: '50'))
+        timeout(time: 30, unit: 'MINUTES')
+    }
+
+    parameters {
+        choice(name: 'ACTION', choices: ['mark', 'delete'], description: 'mark: dry run, lists what would be deleted. delete: deletes the confirmed plan')
+        string(name: 'CONFIRM_PLAN', defaultValue: '', description: 'For ACTION=delete: the plan SHA-256 printed by the mark run')
+        string(name: 'TARGETS', defaultValue: '', description: 'Comma-separated subset of registry, localImages, defectDojo. Empty = all enabled in config')
+    }
+
+    stages {
+        stage('Checkout') {
+            steps {
+                checkout scm
+            }
+        }
+        stage('Cleanup') {
+            steps {
+                script {
+                    Map loaded = loadDevSecConfig(overrides: DEVSEC_OVERRIDES, params: [:])
+                    CLEANUP_REPORT = loaded.config.cleanup.report
+                    Map result = devSecCleanup(config: loaded.config, action: params.ACTION,
+                                               confirm: params.CONFIRM_PLAN, targets: params.TARGETS)
+                    currentBuild.description = "${params.ACTION}: ${result.detail}".toString()
+                }
+            }
+        }
+    }
+
+    post {
+        always {
+            archiveArtifacts artifacts: CLEANUP_REPORT, allowEmptyArchive: true
+        }
+    }
+}

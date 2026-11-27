@@ -1,0 +1,49 @@
+# VM configuration for the starter app. The dev-sec library reads this file.
+runMode: FULL
+appName: devsec-starter-app
+dockerRegistry: phx.ocir.io/axsfgj15p1je
+insecureRegistry: false
+imageTag: dev
+
+license:
+  enabled: false
+
+sast:
+  # SonarQube access is not set up yet. Turn on once the server and token exist.
+  enabled: false
+
+dast:
+  enabled: false
+  targetUrl: ""
+
+build:
+  testTarget: test
+  target: runtime
+  platforms: [linux/amd64]
+  builder: default
+
+push:
+  enabled: true
+  registryCredentialId: ocir-credentials
+
+deploy:
+  enabled: false
+
+sign:
+  keyCredentialId: cosign-private-key
+  publicKeyCredentialId: cosign-public-key
+  passwordCredentialId: cosign-password
+  transparencyLog: false
+
+defectDojo:
+  url: http://172.16.1.102:8080
+  productName: devsec-vm-test
+  engagementName: pipeline-vm-test
+  tokenCredentialId: defectdojo-api-token
+
+notifier:
+  target: local
+
+cleanup:
+  keepLast: 2
+  olderThanDays: 0
