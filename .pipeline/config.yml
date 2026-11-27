@@ -1,6 +1,9 @@
 # VM configuration for the starter app. The dev-sec library reads this file.
 runMode: FULL
 appName: devsec-starter-app
+# Host path behind the Jenkins container's /var/jenkins_home (docker inspect jenkins).
+# Docker runs on the VM host, so mounts must use this path, not the container path.
+jenkinsHomeHostPath: /home/jenkins
 dockerRegistry: phx.ocir.io/axsfgj15p1je
 insecureRegistry: false
 imageTag: dev
